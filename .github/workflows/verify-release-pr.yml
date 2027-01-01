@@ -1,0 +1,74 @@
+name: Verify automated release PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Formula/*.rb'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PR origin, changed file, and upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+
+          # 1. Reject PRs from external forks
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "Error: PR must originate from $BASE_REPO, got $HEAD_REPO"
+            exit 1
+          fi
+
+          # 2. Verify trusted automation author
+          if [ "$PR_AUTHOR" != "sendilkumarn" ] && [ "$PR_AUTHOR" != "github-actions[bot]" ]; then
+            echo "Error: Untrusted PR author $PR_AUTHOR"
+            exit 1
+          fi
+
+          # 3. Extract library name and version from branch (<library>-<X.Y.Z>)
+          if [[ ! "$HEAD_REF" =~ ^([a-z0-9-]+)-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "Error: Branch '$HEAD_REF' must match <library>-<X.Y.Z>"
+            exit 1
+          fi
+          lib="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}"
+
+          # 4. Allowlist your 3 managed libraries (replace lib2/lib3 with actual names)
+          case "$lib" in
+            ichor|lib2|lib3) ;;
+            *)
+              echo "Error: Unknown or unmanaged library '$lib'"
+              exit 1
+              ;;
+          esac
+
+          # 5. Ensure ONLY Formula/<lib>.rb was touched in this PR
+          changed_files=$(gh pr view "$PR_NUMBER" --repo "$BASE_REPO" --json files --jq '.files[].path')
+          expected_file="Formula/${lib}.rb"
+
+          if [ "$changed_files" != "$expected_file" ]; then
+            echo "Error: Expected only '$expected_file' to change, but got:"
+            echo "$changed_files"
+            exit 1
+          fi
+
+          # 6. Confirm the matching release is published on sendilkumarn/<lib>
+          if ! gh release view "v${version}" --repo "sendilkumarn/${lib}" >/dev/null 2>&1 && \
+             ! gh release view "${version}" --repo "sendilkumarn/${lib}" >/dev/null 2>&1; then
+            echo "Error: Published release for ${version} not found on sendilkumarn/${lib}"
+            exit 1
+          fi
+
+          echo "Verified automated release PR for ${lib} ${version} (${expected_file})"
