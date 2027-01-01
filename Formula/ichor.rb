@@ -3,7 +3,7 @@
 class Ichor < Formula
   desc "Terminal emulator with palettes drawn from real heme chemistry"
   homepage "https://github.com/sendilkumarn/ichor"
-  version "0.1.3"
+  version "0.1.4"
   license "MIT"
 
   on_macos do
@@ -11,18 +11,18 @@ class Ichor < Formula
     # offers no such triple, so there is no Intel Mac build to point at.
     depends_on arch: :arm64
 
-    url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-macos-arm64.zip"
-    sha256 "9d8e0954821b6264a957da54eb1734be3a9737d113672cd1908bf05ed6d0727b"
+    url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.4/ichor-0.1.4-macos-arm64.zip"
+    sha256 "acafc59aefde7e45653e376d34ba9901ca471d81b050f1bf841ed770e59dce4b"
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-linux-x86_64.tar.gz"
-      sha256 "6778ff8b491f27145dc87b556d768a17c22ee50f4532a1c277e1034eae3247b7"
+      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.4/ichor-0.1.4-linux-x86_64.tar.gz"
+      sha256 "76b81dbef3ecb8f783dcc66ea6a5d49068b1312fda7d706cf9f00f62f266a36d"
     end
     on_arm do
-      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-linux-arm64.tar.gz"
-      sha256 "d48e9550ff50563eeeeac185cce136e115c43d99b7da278c9461c3f35aa36f04"
+      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.4/ichor-0.1.4-linux-arm64.tar.gz"
+      sha256 "cbd5f7d4d975043234b7aa0b1b846aca4ab308966b019096eab5436ba36af972"
     end
   end
 
@@ -36,6 +36,7 @@ class Ichor < Formula
       # names $ORIGIN/../lib, which from bin/ is this lib/. Dropping it here
       # is how a Homebrew install ends up with a binary that cannot even load.
       lib.install "lib/libwgpu_native.so"
+      doc.install "LICENSE.wgpu-native" if File.exist?("LICENSE.wgpu-native")
       pkgshare.install "ichor-icon.png", "DEPENDENCIES.txt"
       (share/"applications").install "ichor.desktop"
     end
