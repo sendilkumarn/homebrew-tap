@@ -3,7 +3,7 @@
 class Ichor < Formula
   desc "Terminal emulator with palettes drawn from real heme chemistry"
   homepage "https://github.com/sendilkumarn/ichor"
-  version "0.1.1"
+  version "0.1.3"
   license "MIT"
 
   on_macos do
@@ -11,18 +11,18 @@ class Ichor < Formula
     # offers no such triple, so there is no Intel Mac build to point at.
     depends_on arch: :arm64
 
-    url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.1/ichor-0.1.1-macos-arm64.zip"
-    sha256 "2ce57c15c3051c3833a5778125b7124bc45f0b8e118aa296e0597dcd03cf88e4"
+    url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-macos-arm64.zip"
+    sha256 "9d8e0954821b6264a957da54eb1734be3a9737d113672cd1908bf05ed6d0727b"
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.1/ichor-0.1.1-linux-x86_64.tar.gz"
-      sha256 "24c1c43a0acf62de43b44e58bde5c36780acb24b51b2d20c78b05a58ac471029"
+      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-linux-x86_64.tar.gz"
+      sha256 "6778ff8b491f27145dc87b556d768a17c22ee50f4532a1c277e1034eae3247b7"
     end
     on_arm do
-      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.1/ichor-0.1.1-linux-arm64.tar.gz"
-      sha256 "5f40cedd42fb0d431ef7f43b0eb5d2af0ea1df142de338fa9f27049b835fffb5"
+      url "https://github.com/sendilkumarn/ichor/releases/download/v0.1.3/ichor-0.1.3-linux-arm64.tar.gz"
+      sha256 "d48e9550ff50563eeeeac185cce136e115c43d99b7da278c9461c3f35aa36f04"
     end
   end
 
@@ -32,6 +32,10 @@ class Ichor < Formula
       bin.install_symlink prefix/"Ichor.app/Contents/MacOS/ichor"
     else
       bin.install "ichor"
+      # The renderer, without which ichor does not start at all: its rpath
+      # names $ORIGIN/../lib, which from bin/ is this lib/. Dropping it here
+      # is how a Homebrew install ends up with a binary that cannot even load.
+      lib.install "lib/libwgpu_native.so"
       pkgshare.install "ichor-icon.png", "DEPENDENCIES.txt"
       (share/"applications").install "ichor.desktop"
     end
@@ -51,10 +55,17 @@ class Ichor < Formula
       EOS
     else
       <<~EOS
-        Ichor links the host's windowing and text libraries. On Debian or
-        Ubuntu:
+        Ichor links the host's windowing and text libraries, and draws
+        through Vulkan. On Debian or Ubuntu:
           sudo apt install libwayland-client0 libxkbcommon0 libxcb1 \\
-            libxcb-randr0 libharfbuzz0b libfontconfig1 libfreetype6 libdbus-1-3
+            libxcb-randr0 libharfbuzz0b libfontconfig1 libfreetype6 \\
+            libdbus-1-3 libvulkan1 mesa-vulkan-drivers
+
+        A Vulkan driver is required, not optional: the renderer asks for a
+        Vulkan adapter and nothing else, and without one Ichor reports
+          ui wgpu: no Vulkan graphics adapter
+        and exits. mesa-vulkan-drivers covers Intel and AMD, and llvmpipe for
+        software rendering.
 
         #{opt_pkgshare}/DEPENDENCIES.txt lists what this build actually links.
       EOS
@@ -62,6 +73,10 @@ class Ichor < Formula
   end
 
   test do
+    # --version cannot tell whether this build has a renderer — it answers
+    # perfectly well without one, which is how 0.1.0 and 0.1.1 shipped. It
+    # does prove the shared library resolves, since ichor will not load at all
+    # if libwgpu_native.so is missing or out of the rpath's reach.
     assert_match "ichor #{version}", shell_output("#{bin}/ichor --version")
     assert_match "usage: ichor", shell_output("#{bin}/ichor --help")
   end
